@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>業務マニュアル分析ツール｜コア/ノンコア業務分析</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --surface2: #f8f7f4;
+    --border: rgba(0,0,0,0.10);
+    --border2: rgba(0,0,0,0.06);
+    --text: #1a1916;
+    --text2: #6b6a66;
+    --text3: #999890;
+    --blue: #185FA5;
+    --blue-bg: #E6F1FB;
+    --blue-text: #0C447C;
+    --green: #3B6D11;
+    --green-bg: #EAF3DE;
+    --green-text: #27500A;
+    --amber: #854F0B;
+    --amber-bg: #FAEEDA;
+    --amber-text: #633806;
+    --red-bg: #FAECE7;
+    --red-text: #711313;
+    --gray-bg: #F1EFE8;
+    --gray-text: #444441;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  body {
+    font-family: 'Helvetica Neue', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── Layout ── */
+  .app { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .sidebar-logo {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--border2);
+  }
+  .sidebar-logo h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+  .sidebar-logo p { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  .sidebar-upload {
+    margin: 16px;
+    border: 1.5px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    background: var(--surface2);
+    position: relative;
+  }
+  .sidebar-upload:hover { border-color: #999; background: #f0efe9; }
+  .sidebar-upload.active { border-color: var(--blue); border-style: solid; background: var(--blue-bg); }
+  .sidebar-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+  .upload-icon { font-size: 24px; margin-bottom: 6px; }
+  .upload-icon.done { color: var(--blue); }
+  .upload-text { font-size: 12px; color: var(--text2); }
+  .upload-text strong { display: block; font-size: 12px; color: var(--blue-text); font-weight: 500; word-break: break-all; }
+  .upload-size { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  .sidebar-fields { padding: 0 16px; }
+  .field { margin-bottom: 12px; }
+  .field label { font-size: 11px; color: var(--text3); display: block; margin-bottom: 4px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+  .field select {
+    width: 100%; padding: 8px 10px; font-size: 13px;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text);
+    appearance: none; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 28px;
+  }
+  .field select:focus { outline: none; border-color: var(--blue); }
+
+  .run-btn {
+    margin: 16px;
+    width: calc(100% - 32px);
+    padding: 11px;
+    font-size: 13px;
+    font-weight: 600;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--text);
+    color: white;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    letter-spacing: 0.01em;
+  }
+  .run-btn:hover { opacity: 0.85; }
+  .run-btn:active { opacity: 0.75; }
+  .run-btn.loading { opacity: 0.6; cursor: not-allowed; }
+
+  .sidebar-history { padding: 0 16px; flex: 1; }
+  .history-title { font-size: 11px; color: var(--text3); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; }
+  .history-item {
+    padding: 8px 10px; border-radius: var(--radius-sm);
+    font-size: 12px; cursor: pointer;
+    border: 1px solid var(--border2);
+    margin-bottom: 6px;
+    background: var(--surface2);
+    transition: background 0.1s;
+  }
+  .history-item:hover { background: #eeede7; }
+  .history-item .hi-name { font-weight: 500; color: var(--text); }
+  .history-item .hi-meta { color: var(--text3); font-size: 11px; margin-top: 2px; }
+
+  .sidebar-footer { padding: 12px 16px; border-top: 1px solid var(--border2); }
+  .sidebar-footer p { font-size: 11px; color: var(--text3); }
+
+  /* ── Main ── */
+  .main { overflow-y: auto; }
+
+  /* Loading state */
+  .loading-screen {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .loading-screen.show { display: flex; }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 3px solid var(--border);
+    border-top-color: var(--text);
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-msg { font-size: 13px; color: var(--text2); }
+  .loading-steps { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .step { font-size: 12px; color: var(--text3); display: flex; align-items: center; gap: 8px; opacity: 0.4; transition: opacity 0.3s; }
+  .step.active { opacity: 1; color: var(--text2); }
+  .step.done { opacity: 0.7; }
+  .step-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+  .step.active .step-dot { background: var(--text); }
+  .step.done .step-dot { background: var(--green); }
+
+  /* Welcome state */
+  .welcome {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 40px;
+  }
+  .welcome-inner { max-width: 480px; text-align: center; }
+  .welcome-icon { font-size: 48px; margin-bottom: 16px; }
+  .welcome h2 { font-size: 20px; font-weight: 600; margin-bottom: 8px; }
+  .welcome p { font-size: 13px; color: var(--text2); line-height: 1.75; }
+  .welcome-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 24px; }
+  .w-step { background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); padding: 14px; text-align: center; }
+  .w-step .num { font-size: 11px; font-weight: 600; color: var(--text3); margin-bottom: 4px; }
+  .w-step .desc { font-size: 12px; color: var(--text2); line-height: 1.5; }
+
+  /* Result state */
+  .result { display: none; padding: 28px 32px; }
+  .result.show { display: block; }
+
+  .result-header { margin-bottom: 20px; }
+  .result-header h2 { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+  .result-meta { font-size: 12px; color: var(--text3); display: flex; gap: 16px; }
+  .result-meta span::before { content: "●  "; }
+
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 24px; }
+  .metric {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: var(--radius); padding: 14px 16px;
+  }
+  .metric .lbl { font-size: 11px; color: var(--text3); margin-bottom: 6px; font-weight: 500; }
+  .metric .val { font-size: 26px; font-weight: 600; line-height: 1; }
+  .metric .sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
+  .val-total { color: var(--text); }
+  .val-core { color: var(--blue); }
+  .val-noncore { color: var(--green); }
+  .val-auto { color: var(--amber); }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border2); margin-bottom: 20px; }
+  .tab {
+    padding: 8px 16px; font-size: 13px; cursor: pointer;
+    border: none; background: none; color: var(--text2);
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+    font-weight: 400; transition: color 0.15s;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--text); font-weight: 600; }
+
+  /* Table */
+  .tbl-wrap { background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead tr { background: var(--surface2); }
+  th { text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 600; color: var(--text3); border-bottom: 1px solid var(--border2); text-transform: uppercase; letter-spacing: 0.04em; }
+  td { padding: 11px 12px; border-bottom: 1px solid var(--border2); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: var(--surface2); }
+
+  /* Badges */
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 100px; font-size: 11px; font-weight: 600; }
+  .b-core { background: var(--blue-bg); color: var(--blue-text); }
+  .b-noncore { background: var(--green-bg); color: var(--green-text); }
+  .b-high { background: var(--red-bg); color: var(--red-text); }
+  .b-mid { background: var(--amber-bg); color: var(--amber-text); }
+  .b-low { background: var(--gray-bg); color: var(--gray-text); }
+  .b-auto { background: var(--amber-bg); color: var(--amber-text); }
+
+  /* Report */
+  .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .report-card {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: var(--radius); padding: 20px;
+  }
+  .report-card.full { grid-column: 1 / -1; }
+  .report-card h3 { font-size: 13px; font-weight: 600; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border2); color: var(--text); }
+  .report-card p { font-size: 13px; line-height: 1.75; color: var(--text); }
+  .insight-list { list-style: none; }
+  .insight-list li {
+    font-size: 13px; line-height: 1.65; padding: 9px 0 9px 16px;
+    border-bottom: 1px solid var(--border2); position: relative; color: var(--text);
+  }
+  .insight-list li:last-child { border-bottom: none; }
+  .insight-list li::before { content: "→"; position: absolute; left: 0; color: var(--text3); font-size: 12px; top: 10px; }
+
+  /* Chart */
+  .chart-section { margin-bottom: 20px; }
+  .chart-card {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: var(--radius); padding: 20px;
+    margin-bottom: 16px;
+  }
+  .chart-card h3 { font-size: 13px; font-weight: 600; margin-bottom: 16px; color: var(--text); }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .bar-label { width: 130px; font-size: 12px; color: var(--text2); flex-shrink: 0; text-align: right; }
+  .bar-track { flex: 1; height: 12px; background: var(--surface2); border-radius: 100px; overflow: hidden; display: flex; }
+  .bar-core { height: 100%; background: #378ADD; border-radius: 100px 0 0 100px; }
+  .bar-noncore { height: 100%; background: #97C459; }
+  .bar-pct { width: 36px; font-size: 11px; font-weight: 600; text-align: right; color: var(--text3); }
+  .legend { display: flex; gap: 16px; margin-bottom: 16px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  /* Pie-ish donut */
+  .donut-wrap { display: flex; gap: 24px; align-items: center; }
+  .donut-chart { position: relative; width: 120px; height: 120px; flex-shrink: 0; }
+  .donut-chart svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .donut-center .big { font-size: 22px; font-weight: 700; }
+  .donut-center .small { font-size: 11px; color: var(--text3); }
+  .donut-legend { flex: 1; }
+  .dl-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .dl-color { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+  .dl-label { font-size: 13px; color: var(--text); }
+  .dl-count { margin-left: auto; font-size: 13px; font-weight: 600; }
+  .dl-pct { font-size: 11px; color: var(--text3); margin-left: 4px; }
+
+  /* Mock notification */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--text); color: white;
+    padding: 10px 16px; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 500;
+    opacity: 0; transform: translateY(8px);
+    transition: all 0.25s;
+    z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: none; }
+
+  .demo-badge {
+    display: inline-block; background: var(--amber-bg); color: var(--amber-text);
+    font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 100px;
+    margin-left: 8px; vertical-align: middle; letter-spacing: 0.03em;
+  }
+
+  @media (max-width: 768px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .report-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h1>業務マニュアル分析ツール</h1>
+      <p>コア/ノンコア業務 自動分析</p>
+    </div>
+
+    <div class="sidebar-upload" id="uploadZone" onclick="triggerUpload()">
+      <input type="file" id="fileInput" accept=".pdf,.docx,.txt" onchange="handleFile(event)">
+      <div class="upload-icon" id="uploadIcon">📄</div>
+      <div class="upload-text" id="uploadText">PDFまたはWordを<br>クリックして選択</div>
+      <div class="upload-size" id="uploadSize">.pdf / .docx 対応</div>
+    </div>
+
+    <div class="sidebar-fields">
+      <div class="field">
+        <label>対象職種</label>
+        <select id="jobType">
+          <option value="営業事務">営業事務</option>
+          <option value="営業">営業</option>
+          <option value="インサイドセールス">インサイドセールス</option>
+          <option value="カスタマーサクセス">カスタマーサクセス</option>
+          <option value="フィールドセールス">フィールドセールス</option>
+          <option value="その他">その他</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>分析の詳細度</label>
+        <select id="depth">
+          <option value="standard">標準</option>
+          <option value="detailed">詳細（工数目安あり）</option>
+          <option value="brief">簡易</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>BPO視点</label>
+        <select id="bpo">
+          <option value="none">なし</option>
+          <option value="bpo">BPO候補を明示</option>
+          <option value="rpa">RPA/AI自動化を明示</option>
+          <option value="both">BPO＋RPA両方</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="run-btn" id="runBtn" onclick="runAnalysis()">▶ 業務分析を実行する</button>
+
+    <div class="sidebar-history">
+      <div class="history-title">最近の分析</div>
+      <div class="history-item" onclick="loadSample()">
+        <div class="hi-name">営業マニュアル_2510.pdf</div>
+        <div class="hi-meta">営業事務 · 18業務 · 今日</div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <p>※ モックUIです。実運用時はClaude APIに接続します</p>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- Welcome -->
+    <div class="welcome" id="welcome">
+      <div class="welcome-inner">
+        <div class="welcome-icon">📋</div>
+        <h2>業務マニュアルをアップロードして分析を開始</h2>
+        <p>職種業務マニュアルを読み込み、業務一覧の自動生成とコア業務・ノンコア業務の切り分けレポートを生成します。</p>
+        <div class="welcome-steps">
+          <div class="w-step"><div class="num">STEP 1</div><div class="desc">PDFまたはWordをアップロード</div></div>
+          <div class="w-step"><div class="num">STEP 2</div><div class="desc">職種・詳細度を選択して実行</div></div>
+          <div class="w-step"><div class="num">STEP 3</div><div class="desc">業務一覧・分析レポートを確認</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading-screen" id="loadingScreen">
+      <div class="spinner"></div>
+      <div class="loading-msg" id="loadingMsg">マニュアルを解析中...</div>
+      <div class="loading-steps">
+        <div class="step" id="s1"><div class="step-dot"></div>PDFテキストを抽出中</div>
+        <div class="step" id="s2"><div class="step-dot"></div>業務ステップを識別中</div>
+        <div class="step" id="s3"><div class="step-dot"></div>コア業務 / ノンコア業務を分類中</div>
+        <div class="step" id="s4"><div class="step-dot"></div>分析レポートを生成中</div>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div class="result" id="result">
+      <div class="result-header">
+        <h2 id="resultTitle">営業マニュアル分析結果 <span class="demo-badge">DEMO</span></h2>
+        <div class="result-meta">
+          <span id="metaJob">営業事務</span>
+          <span id="metaDate">2025年10月15日 14:32</span>
+          <span id="metaFile">営業マニュアル_2510.pdf</span>
+        </div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><div class="lbl">抽出業務数</div><div class="val val-total" id="m-total">18</div><div class="sub">業務</div></div>
+        <div class="metric"><div class="lbl">コア業務</div><div class="val val-core" id="m-core">8</div><div class="sub">44%</div></div>
+        <div class="metric"><div class="lbl">ノンコア業務</div><div class="val val-noncore" id="m-noncore">10</div><div class="sub">56%</div></div>
+        <div class="metric"><div class="lbl">自動化候補</div><div class="val val-auto" id="m-auto">6</div><div class="sub">業務</div></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('list', this)">業務一覧</button>
+        <button class="tab" onclick="switchTab('report', this)">分析レポート</button>
+        <button class="tab" onclick="switchTab('chart', this)">構成チャート</button>
+      </div>
+
+      <!-- 業務一覧 -->
+      <div id="pane-list">
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:32px">#</th>
+                <th>業務名</th>
+                <th style="width:80px">分類</th>
+                <th style="width:62px">優先度</th>
+                <th style="width:80px">自動化</th>
+                <th>業務概要</th>
+              </tr>
+            </thead>
+            <tbody id="taskBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 分析レポート -->
+      <div id="pane-report" style="display:none">
+        <div class="report-grid">
+          <div class="report-card full">
+            <h3>📌 総括</h3>
+            <p id="rSummary"></p>
+          </div>
+          <div class="report-card">
+            <h3>🔵 コア業務の特徴と考察</h3>
+            <ul class="insight-list" id="rCore"></ul>
+          </div>
+          <div class="report-card">
+            <h3>🟢 ノンコア業務の特徴と考察</h3>
+            <ul class="insight-list" id="rNoncore"></ul>
+          </div>
+          <div class="report-card full">
+            <h3>⚡ 効率化・自動化の推奨方針</h3>
+            <ul class="insight-list" id="rRec"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- 構成チャート -->
+      <div id="pane-chart" style="display:none">
+        <div class="chart-card">
+          <h3>業務カテゴリ別 コア/ノンコア構成比</h3>
+          <div class="legend">
+            <div class="legend-item"><div class="legend-dot" style="background:#378ADD"></div>コア業務</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#97C459"></div>ノンコア業務</div>
+          </div>
+          <div id="barChart"></div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="chart-card">
+            <h3>コア/ノンコア比率</h3>
+            <div class="donut-wrap">
+              <div class="donut-chart">
+                <svg viewBox="0 0 36 36">
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#E6F1FB" stroke-width="5"/>
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#378ADD" stroke-width="5"
+                    stroke-dasharray="39 88" stroke-linecap="round"/>
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#97C459" stroke-width="5"
+                    stroke-dasharray="49 88" stroke-dashoffset="-39" stroke-linecap="round"/>
+                </svg>
+                <div class="donut-center">
+                  <div class="big" style="color:var(--blue)">44%</div>
+                  <div class="small">コア</div>
+                </div>
+              </div>
+              <div class="donut-legend">
+                <div class="dl-row"><div class="dl-color" style="background:#378ADD"></div><div class="dl-label">コア業務</div><div class="dl-count" style="color:var(--blue)">8</div><div class="dl-pct">44%</div></div>
+                <div class="dl-row"><div class="dl-color" style="background:#97C459"></div><div class="dl-label">ノンコア業務</div><div class="dl-count" style="color:var(--green)">10</div><div class="dl-pct">56%</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <h3>自動化難易度×推奨施策</h3>
+            <div class="tbl-wrap" style="border:none">
+              <table>
+                <thead><tr><th>業務名</th><th>難易度</th><th>施策</th></tr></thead>
+                <tbody>
+                  <tr><td>スケジュール調整</td><td><span class="badge b-low">低</span></td><td style="font-size:12px">AIツール</td></tr>
+                  <tr><td>議事録作成</td><td><span class="badge b-low">低</span></td><td style="font-size:12px">AIツール</td></tr>
+                  <tr><td>請求書整理</td><td><span class="badge b-mid">中</span></td><td style="font-size:12px">OCR連携</td></tr>
+                  <tr><td>受注入力</td><td><span class="badge b-mid">中</span></td><td style="font-size:12px">RPA化</td></tr>
+                  <tr><td>在庫確認</td><td><span class="badge b-mid">中</span></td><td style="font-size:12px">RPA化</td></tr>
+                  <tr><td>売上集計</td><td><span class="badge b-high">高</span></td><td style="font-size:12px">BIツール</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /result -->
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const TASKS = [
+  {n:"受注処理・入力",    c:"core",    p:"high", auto:"—",      d:"注文書受領から基幹システムへの入力・確認・担当者への連携まで"},
+  {n:"契約書管理",        c:"core",    p:"high", auto:"—",      d:"契約書の作成補助・製本・保管・更新期限管理・関係部署への配布"},
+  {n:"顧客対応（電話）",  c:"core",    p:"high", auto:"一部",   d:"電話一次受付・内容ヒアリング・担当者へのエスカレーション対応"},
+  {n:"営業資料作成",      c:"core",    p:"high", auto:"一部",   d:"提案書・見積書・カタログのフォーマット作成・修正・仕上げ"},
+  {n:"売上集計・報告",    c:"core",    p:"high", auto:"検討",   d:"月次・週次の受注/売上データ集計と上長・関係部署への報告"},
+  {n:"見積書作成",        c:"core",    p:"mid",  auto:"—",      d:"営業指示に基づく見積書の作成・修正・顧客への送付対応"},
+  {n:"クレーム一次対応",  c:"core",    p:"mid",  auto:"—",      d:"顧客クレームの受付・内容記録・担当部署へのパスと進捗管理"},
+  {n:"顧客マスタ管理",    c:"core",    p:"mid",  auto:"一部",   d:"顧客情報の新規登録・変更・重複チェック・データクレンジング"},
+  {n:"スケジュール調整",  c:"noncore", p:"mid",  auto:"○推奨",  d:"商談・社内会議の日程調整・カレンダー管理・リマインド送付"},
+  {n:"会議室予約",        c:"noncore", p:"low",  auto:"○推奨",  d:"社内外の会議室・設備予約と事前準備・当日対応"},
+  {n:"議事録作成",        c:"noncore", p:"mid",  auto:"○推奨",  d:"会議内容の記録・整理・関係者への配布・ファイリング"},
+  {n:"郵便物仕分け",      c:"noncore", p:"low",  auto:"—",      d:"受領郵便の仕分け・担当者への配布・発送手配・記録管理"},
+  {n:"備品発注管理",      c:"noncore", p:"low",  auto:"○推奨",  d:"事務用品の在庫確認・発注・受領確認・コスト管理"},
+  {n:"請求書整理",        c:"noncore", p:"mid",  auto:"○推奨",  d:"仕入請求書・経費領収書の確認・仕訳補助・ファイリング"},
+  {n:"出張手配",          c:"noncore", p:"low",  auto:"一部",   d:"交通・宿泊予約、出張申請の確認サポート・経費精算補助"},
+  {n:"名刺管理",          c:"noncore", p:"low",  auto:"○推奨",  d:"受領名刺のデジタル化・CRM登録・データ更新管理"},
+  {n:"FAX受信対応",       c:"noncore", p:"low",  auto:"—",      d:"FAX受信内容の確認・仕分け・担当者への転送・保存"},
+  {n:"社内申請サポート",  c:"noncore", p:"low",  auto:"一部",   d:"稟議・各種申請書類の作成補助・提出管理・進捗確認"},
+];
+
+const REPORT = {
+  summary: "本マニュアルから抽出した18業務のうち、コア業務8件（44%）、ノンコア業務10件（56%）であった。営業事務の本質的価値は「受注処理の正確性」「顧客対応品質」「営業支援の即応性」の3点にあり、これらコア業務への集中が全体生産性向上の鍵となる。一方でノンコア業務の多くはルール化・定型化が進んでおり、RPA・AI活用による自動化余地が高い。特にスケジュール調整・議事録作成・備品発注は即時着手が可能な自動化候補として特定された。",
+  core: [
+    "受注処理・契約管理は顧客満足度と売上計上に直結するため、正確性と迅速性が最重要。ミス発生時の影響が大きく、ナレッジの属人化リスクに注意が必要。チェックリストによる標準化が優先課題。",
+    "顧客対応・クレーム一次受付は営業担当との連携品質が問われる業務。エスカレーションルールの明文化と対応履歴の一元管理（CRM活用）が高い効果を発揮する。",
+    "営業資料作成・提案書サポートは営業担当の商談準備時間を直接削減できる高価値業務。テンプレート整備とフォーマット統一により工数50%削減が見込まれる。",
+    "売上・受注データの集計・報告は経営判断に用いられる情報を扱うため、集計ロジックの標準化とダブルチェック体制が必須。BIツール導入で自動化も視野に入る。",
+  ],
+  noncore: [
+    "郵便物の仕分け・発送手配・備品発注などの庶務業務は頻度が高く時間を消費するが、付加価値は低い。アウトソーシングまたはパート・派遣活用が有効。",
+    "スケジュール調整・会議室予約・議事録作成はAIツール（Copilot、Notion AI等）との親和性が高く、自動化による工数削減効果が最も見込める業務群。",
+    "請求書・領収書の整理・ファイリングはOCR＋クラウド会計との連携で大幅な削減が可能。現状の紙ベース運用が処理ボトルネックになっている可能性がある。",
+  ],
+  rec: [
+    "【即時対応】スケジュール調整・議事録作成にMicrosoft Copilotを導入。月間推定8〜12時間の削減を目標とし、費用対効果が最も高い。",
+    "【3ヶ月以内】請求書処理にOCR＋クラウド会計を接続。入力ミス削減と処理速度2倍化を目標とする。初期投資対回収期間は約6ヶ月見込み。",
+    "【6ヶ月以内】受注入力〜在庫確認〜出荷依頼のフローをRPA化し、担当者の作業を確認・承認のみに絞ることで1人あたり月20時間超の削減が可能。",
+    "【継続施策】ノンコア業務10件を四半期ごとに見直し、BPO化・パート化・廃止の判断軸を整備。外注コスト比較も併せて実施することを推奨。",
+  ]
+};
+
+const BAR_DATA = [
+  {label:"受注・契約管理", core:2, noncore:0},
+  {label:"顧客対応",        core:2, noncore:0},
+  {label:"資料・帳票作成",  core:2, noncore:0},
+  {label:"集計・報告",      core:1, noncore:0},
+  {label:"スケジュール・庶務", core:0, noncore:4},
+  {label:"書類・整理管理",  core:0, noncore:3},
+  {label:"その他サポート",  core:1, noncore:3},
+];
+
+// Render tasks
+const tbody = document.getElementById('taskBody');
+TASKS.forEach((t, i) => {
+  const pr = {high:'b-high', mid:'b-mid', low:'b-low'};
+  const pl = {high:'高', mid:'中', low:'低'};
+  const autoClass = t.auto === '○推奨' ? 'b-auto' : 'b-low';
+  tbody.innerHTML += `<tr>
+    <td style="color:#999;font-size:11px">${i+1}</td>
+    <td style="font-weight:500">${t.n}</td>
+    <td><span class="badge ${t.c==='core'?'b-core':'b-noncore'}">${t.c==='core'?'コア':'ノンコア'}</span></td>
+    <td><span class="badge ${pr[t.p]}">${pl[t.p]}</span></td>
+    <td style="font-size:12px"><span class="badge ${autoClass}">${t.auto}</span></td>
+    <td style="color:#666;font-size:12px">${t.d}</td>
+  </tr>`;
+});
+
+// Render report
+document.getElementById('rSummary').textContent = REPORT.summary;
+REPORT.core.forEach(t => document.getElementById('rCore').innerHTML += `<li>${t}</li>`);
+REPORT.noncore.forEach(t => document.getElementById('rNoncore').innerHTML += `<li>${t}</li>`);
+REPORT.rec.forEach(t => document.getElementById('rRec').innerHTML += `<li>${t}</li>`);
+
+// Render bar chart
+const barEl = document.getElementById('barChart');
+BAR_DATA.forEach(row => {
+  const total = row.core + row.noncore;
+  const cp = Math.round(row.core / total * 100);
+  const np = 100 - cp;
+  barEl.innerHTML += `<div class="bar-row">
+    <span class="bar-label">${row.label}</span>
+    <div class="bar-track">
+      ${row.core > 0 ? `<div class="bar-core" style="width:${cp}%"></div>` : ''}
+      ${row.noncore > 0 ? `<div class="bar-noncore" style="width:${np}%"></div>` : ''}
+    </div>
+    <span class="bar-pct">${row.core > 0 ? cp+'%' : np+'%'}</span>
+  </div>`;
+});
+
+// Tab switch
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  ['list','report','chart'].forEach(p => {
+    const el = document.getElementById('pane-'+p);
+    if (el) el.style.display = p === id ? '' : 'none';
+  });
+}
+
+// File upload (mock)
+function triggerUpload() {
+  document.getElementById('fileInput').click();
+}
+function handleFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const zone = document.getElementById('uploadZone');
+  zone.classList.add('active');
+  document.getElementById('uploadIcon').textContent = '✅';
+  document.getElementById('uploadIcon').classList.add('done');
+  document.getElementById('uploadText').innerHTML = `<strong>${file.name}</strong>`;
+  document.getElementById('uploadSize').textContent = (file.size/1024).toFixed(0) + ' KB';
+  showToast('ファイルを読み込みました');
+}
+
+// Run analysis (mock animation)
+function runAnalysis() {
+  const btn = document.getElementById('runBtn');
+  btn.classList.add('loading');
+  btn.textContent = '分析中...';
+  document.getElementById('welcome').style.display = 'none';
+  document.getElementById('result').classList.remove('show');
+  const ls = document.getElementById('loadingScreen');
+  ls.classList.add('show');
+
+  const steps = ['s1','s2','s3','s4'];
+  const msgs = ['PDFテキストを抽出中...','業務ステップを識別中...','コア/ノンコアを分類中...','分析レポートを生成中...'];
+  let i = 0;
+  const tick = setInterval(() => {
+    if (i > 0) {
+      document.getElementById(steps[i-1]).classList.remove('active');
+      document.getElementById(steps[i-1]).classList.add('done');
+    }
+    if (i < steps.length) {
+      document.getElementById(steps[i]).classList.add('active');
+      document.getElementById('loadingMsg').textContent = msgs[i];
+      i++;
+    } else {
+      clearInterval(tick);
+      setTimeout(() => {
+        ls.classList.remove('show');
+        steps.forEach(s => { document.getElementById(s).classList.remove('active','done'); });
+        // Update meta
+        const jobType = document.getElementById('jobType').value;
+        const fileEl = document.getElementById('uploadText').querySelector('strong');
+        const fileName = fileEl ? fileEl.textContent : '営業マニュアル_2510.pdf';
+        document.getElementById('resultTitle').innerHTML = `${jobType} 業務分析結果 <span class="demo-badge">DEMO</span>`;
+        document.getElementById('metaJob').textContent = jobType;
+        document.getElementById('metaFile').textContent = fileName;
+        const now = new Date();
+        document.getElementById('metaDate').textContent = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+        document.getElementById('result').classList.add('show');
+        btn.classList.remove('loading');
+        btn.textContent = '▶ 業務分析を実行する';
+        showToast('分析が完了しました');
+      }, 600);
+    }
+  }, 900);
+}
+
+function loadSample() {
+  document.getElementById('welcome').style.display = 'none';
+  document.getElementById('result').classList.add('show');
+  showToast('サンプルデータを読み込みました');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
